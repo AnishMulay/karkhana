@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Stands in for Claude Code: plays back the replies a test wrote."""
+import json, os, sys, time
+from pathlib import Path
+
+state = Path(os.environ["FAKE_STATE"])
+args = sys.argv[1:]
+if args == ["--version"]:
+    print(os.environ.get("FAKE_CLAUDE_VERSION", "9.0.0") + " (Claude Code)")
+    sys.exit()
+
+fields = json.loads(args[args.index("--json-schema") + 1])["properties"]
+step = "plan" if "plan" in fields else "review" if "verdict" in fields else "implement"
+with open(state / "claude.jsonl", "a") as log:
+    log.write(json.dumps({"step": step, "args": args, "prompt": sys.stdin.read(),
+                          "env": sorted(os.environ)}) + "\n")
+
+replies = json.loads((state / "replies.json").read_text())
+reply = replies[step].pop(0)
+(state / "replies.json").write_text(json.dumps(replies))
+for name, text in reply.get("files", {}).items():
+    path = Path(name)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+time.sleep(reply.get("sleep", 0))
+if "raw" in reply:
+    print(reply["raw"])
+    sys.exit(1)
+print(json.dumps({"subtype": reply.get("subtype", "success"), "is_error": False,
+                  "total_cost_usd": reply.get("cost", 0.25),
+                  "structured_output": reply.get("answer")}))

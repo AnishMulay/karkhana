@@ -1,0 +1,12 @@
+{
+  "name": "karkhana",
+  "description": "A small software factory for Claude Code",
+  "owner": { "name": "Anish Mulay" },
+  "plugins": [
+    {
+      "name": "karkhana",
+      "source": "./plugins/karkhana",
+      "description": "Takes one GitHub issue to one reviewed pull request"
+    }
+  ]
+}

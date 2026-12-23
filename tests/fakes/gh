@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Stands in for the GitHub CLI: answers reads and records writes."""
+import json, os, sys
+from pathlib import Path
+
+state = Path(os.environ["FAKE_STATE"])
+args = sys.argv[1:]
+kind = args[:2]
+if kind == ["repo", "view"]:
+    print(json.dumps({"nameWithOwner": "example/project", "defaultBranchRef": {"name": "main"}}))
+elif kind == ["issue", "view"]:
+    print((state / "issue.json").read_text())
+elif kind == ["pr", "list"]:
+    print("[]")
+elif kind in (["pr", "create"], ["issue", "comment"]):
+    with open(state / "writes.jsonl", "a") as log:
+        log.write(json.dumps({"kind": " ".join(kind), "args": args, "body": sys.stdin.read()}) + "\n")
+    print("https://github.com/example/project/pull/1")
+else:
+    sys.exit("unexpected gh call: " + " ".join(args))

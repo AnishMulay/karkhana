@@ -1,0 +1,8 @@
+{
+  "name": "karkhana",
+  "version": "0.1.0",
+  "description": "Takes one GitHub issue to one reviewed pull request",
+  "author": { "name": "Anish Mulay" },
+  "repository": "https://github.com/AnishMulay/karkhana",
+  "license": "MIT"
+}
