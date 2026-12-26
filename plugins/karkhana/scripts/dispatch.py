@@ -192,6 +192,41 @@ def choose_project(name):
     return matches[0]
 
 
+def job_environment(path):
+    return {"PATH": path, "GIT_TERMINAL_PROMPT": "0"}
+
+
+def check_access(root, path):
+    """Refuse unless git can reach origin the way the background job will run it.
+
+    Your terminal can have logins the job does not get, such as an editor's
+    GIT_ASKPASS, so the check starts from what launchd provides.
+    """
+    env = {name: os.environ[name] for name in ("HOME", "USER", "LOGNAME", "TMPDIR") if name in os.environ}
+    if sys.platform == "darwin":
+        socket = launchctl("getenv", "SSH_AUTH_SOCK").stdout.strip()
+        if socket:
+            env["SSH_AUTH_SOCK"] = socket
+    env.update(job_environment(path))
+    # Dry runs: nothing is downloaded or changed on either side.
+    for args in (["fetch", "--dry-run", "origin"],
+                 ["push", "--dry-run", "origin", "HEAD:refs/heads/karkhana/access-check"]):
+        try:
+            result = subprocess.run(
+                ["git", "-c", "core.hooksPath=" + os.devnull] + args, cwd=root, env=env, timeout=60,
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                universal_newlines=True, start_new_session=True)
+            failure = result.stdout.strip() if result.returncode else None
+        except subprocess.TimeoutExpired:
+            failure = "No answer within 60 seconds."
+        if failure is not None:
+            raise factory.Refused(
+                "The background job could not {} origin, so nothing was installed.\n\n{}\n\n"
+                "It does not get your terminal's logins. For an HTTPS remote, run `gh auth setup-git`; "
+                "or switch to an SSH remote whose key works without a prompt. Then install again."
+                .format("fetch from" if args[0] == "fetch" else "push to", failure))
+
+
 def job_definition(project, copy, path):
     log = str(factory.control_dir(project["repo"]) / "dispatcher.log")
     return {
@@ -199,7 +234,7 @@ def job_definition(project, copy, path):
         "ProgramArguments": [shutil.which("python3") or sys.executable,
                              str(copy / "scripts" / "dispatch.py"), "tick", "--project", project["repo"]],
         "WorkingDirectory": project["root"],
-        "EnvironmentVariables": {"PATH": path, "GIT_TERMINAL_PROMPT": "0"},
+        "EnvironmentVariables": job_environment(path),
         "StartInterval": INTERVAL_SECONDS,
         "RunAtLoad": True,
         "StandardOutPath": log,
@@ -218,6 +253,7 @@ def install(_):
     lock = factory.take_lock(repo)
     if not lock:
         raise factory.Refused("A run is in progress. Install again when it has finished.")
+    check_access(project["root"], os.environ["PATH"])
     factory.create_labels(repo)
     # A copy, so that plugin updates and cleanups never change a running factory.
     copy = installed_copy(repo)
