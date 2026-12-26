@@ -16,7 +16,7 @@ You need `git`, Python 3.9 or later, the [GitHub CLI](https://cli.github.com) si
    {
      "extraKnownMarketplaces": {
        "karkhana": {
-         "source": { "source": "github", "repo": "AnishMulay/karkhana", "ref": "karkhana--v0.2.0" }
+         "source": { "source": "github", "repo": "AnishMulay/karkhana", "ref": "karkhana--v0.3.0" }
        }
      },
      "enabledPlugins": { "karkhana@karkhana": true }
@@ -89,7 +89,7 @@ Each run ends by printing the time and estimated cost of every step. That trace 
 ## What the scripts enforce
 
 - The runner has no merge command, and can only push to `karkhana/issue-*` branches. Only the runner commits, pushes or talks to GitHub.
-- On macOS, `verify.sh` runs in a sandbox. It can use the network, but cannot read your home folder, credentials or Keychain, and can only write to the worktree and `$TMPDIR`.
+- On macOS, `verify.sh` runs in a sandbox. It can use the network and run a headless Chromium, but cannot read your home folder, credentials or Keychain, and can only write to the worktree and `$TMPDIR`.
 - The agent's shell commands run in Claude Code's sandbox with no network access. The planner and reviewer can only read files.
 - Agents cannot edit `.factory/`, `.claude/`, `.github/`, `CLAUDE.md` or `AGENTS.md`. If the final diff touches one anyway, the run stops before running anything from it.
 - One budget, $5 by default, covers the whole run. The amount is Claude Code's estimate at API prices, and a run can slightly exceed it.
