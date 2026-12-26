@@ -35,6 +35,8 @@ In Claude Code, from the project, run this once:
 /karkhana:dispatcher install
 ```
 
+The install is refused if the background job could not fetch or push, because it does not get your terminal's logins. For an HTTPS remote, `gh auth setup-git` fixes that.
+
 launchd then checks GitHub every 5 minutes. Put the `karkhana` label on an issue to hand it over. Issues run one at a time, lowest number first, and each starts from the default branch.
 
 The issue's labels show where it is:

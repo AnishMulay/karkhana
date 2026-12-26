@@ -9,11 +9,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "plugins" / "karkhana" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 import dispatch  # noqa: E402
+import run  # noqa: E402
 from run import IN_REVIEW, NEEDS_YOU, WORKING  # noqa: E402
 
 FACTORY = {"authorAssociation": "OWNER", "body": "Which?\n<!-- karkhana:questions -->"}
@@ -110,6 +112,79 @@ class TickTest(unittest.TestCase):
         job = plistlib.loads(plistlib.dumps(dispatch.job_definition(project, Path("/copy"), "/bin")))
         self.assertEqual(job["StartInterval"], 300)
         self.assertEqual(job["ProgramArguments"][-3:], ["tick", "--project", "example/project"])
+
+
+class AccessTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp()).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.project = self.tmp / "project"
+        for args in (["init", "-q", "--bare", str(self.tmp / "origin.git")], ["init", "-q", str(self.project)]):
+            subprocess.run(["git"] + args, check=True)
+        self.git("-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "x")
+        self.git("remote", "add", "origin", str(self.tmp / "origin.git"))
+
+    def git(self, *args):
+        subprocess.run(["git"] + list(args), cwd=str(self.project), check=True)
+
+    def check(self):
+        dispatch.check_access(str(self.project), os.environ["PATH"])
+
+    def test_a_reachable_remote_passes_and_is_not_changed(self):
+        self.check()
+        refs = subprocess.check_output(["git", "for-each-ref"], cwd=str(self.tmp / "origin.git"))
+        self.assertEqual(refs, b"")
+
+    def test_an_unreachable_remote_is_refused(self):
+        self.git("remote", "set-url", "origin", str(self.tmp / "missing.git"))
+        with self.assertRaisesRegex(run.Refused, "could not fetch from origin"):
+            self.check()
+
+    def test_a_remote_that_refuses_pushes_is_refused(self):
+        self.git("remote", "set-url", "--push", "origin", str(self.tmp / "missing.git"))
+        with self.assertRaisesRegex(run.Refused, "could not push to origin"):
+            self.check()
+
+    def test_the_terminals_logins_are_not_used(self):
+        with mock.patch.dict(os.environ, GIT_ASKPASS="/x", GH_TOKEN="x"), \
+                mock.patch.object(dispatch.subprocess, "run") as git, \
+                mock.patch.object(dispatch.sys, "platform", "linux"):
+            git.return_value.returncode = 0
+            self.check()
+        env = git.call_args[1]["env"]
+        self.assertNotIn("GIT_ASKPASS", env)
+        self.assertNotIn("GH_TOKEN", env)
+        self.assertEqual(env["GIT_TERMINAL_PROMPT"], "0")
+
+    def test_install_leaves_nothing_behind_when_access_fails(self):
+        refusal = run.Refused("no access")
+        with mock.patch.object(dispatch.sys, "platform", "darwin"), \
+                mock.patch.object(dispatch.Path, "home", return_value=self.tmp / "home"), \
+                mock.patch.object(dispatch, "current_project",
+                                  return_value={"repo": "example/project", "root": str(self.project)}), \
+                mock.patch.object(dispatch, "check_access", side_effect=refusal), \
+                mock.patch.object(dispatch.factory, "take_lock"), \
+                mock.patch.object(dispatch.factory, "create_labels") as labels, \
+                mock.patch.object(dispatch, "launchctl") as launchctl:
+            with self.assertRaises(run.Refused):
+                dispatch.install(None)
+        labels.assert_not_called()
+        launchctl.assert_not_called()
+        self.assertFalse((self.tmp / "home").exists())
+
+
+class NotStartedTest(unittest.TestCase):
+    def test_status_shows_the_reason_and_you_are_told_once(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        told = []
+        with mock.patch.dict(os.environ, XDG_STATE_HOME=tmp):
+            control = run.control_dir("example/project")
+            for reason in ("no login", "no login", "no verify.sh"):
+                (control / "last-check").write_text("Starting issue #5.", encoding="utf-8")
+                run.report_not_started("example/project", 5, reason, tell=lambda *args: told.append(args))
+                self.assertIn(reason, (control / "last-check").read_text(encoding="utf-8"))
+        self.assertEqual(len(told), 2)
 
 
 if __name__ == "__main__":

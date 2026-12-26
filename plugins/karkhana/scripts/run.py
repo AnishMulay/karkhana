@@ -157,6 +157,18 @@ def notify(title, message):
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def report_not_started(repo, number, reason, tell=notify):
+    """Show in `status` why a dispatched run could not start, and notify once, not at every check."""
+    control = control_dir(repo)
+    message = "Could not start #{}: {}".format(number, reason)
+    seen = control / "not-started"
+    new = not seen.exists() or seen.read_text(encoding="utf-8") != message
+    (control / "last-check").write_text(message, encoding="utf-8")
+    seen.write_text(message, encoding="utf-8")
+    if new:
+        tell("karkhana: {} #{}".format(repo, number), "Could not start. See `karkhana status`.")
+
+
 def describe(event):
     """One line for each thing Claude says or does, for watching a run."""
     if event.get("type") != "assistant":
@@ -806,9 +818,15 @@ def main(argv=None):
         run.move(WORKING)
     except (Refused, RuntimeError) as error:
         say("Not started: {}".format(error))
+        # A run that found another one in progress is not a problem to report.
+        if args.notify and getattr(run, "lock", True) and hasattr(run, "repo"):
+            report_not_started(run.repo, run.number, str(error))
         if hasattr(run, "git_dir"):
             run.remove_worktree(keep_branch=False)
         return 2
+    reported = control_dir(run.repo) / "not-started"
+    if reported.exists():
+        reported.unlink()
     (control_dir(run.repo) / "current").write_text(str(run.logs), encoding="utf-8")
     (control_dir(run.repo) / "pid").write_text(str(os.getpid()), encoding="utf-8")
     if sys.platform == "darwin":
