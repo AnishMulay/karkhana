@@ -1,29 +1,81 @@
 {
-  "date": "2026-12-23",
-  "claude_code": "2.1.357",
+  "date": "2026-12-24",
+  "claude_code": "2.1.358",
   "models": [
     "claude-haiku-5-5",
     "claude-opus-5-6"
   ],
-  "cost_usd": 1.98,
+  "cost_usd": 10.63,
   "cases": {
-    "easy_feature": {
+    "gate_contradiction": {
       "passed": 3,
       "trials": 3
     },
-    "vague_issue": {
+    "gate_impossible": {
       "passed": 3,
       "trials": 3
     },
-    "planted_bug": {
+    "gate_too_big": {
       "passed": 3,
       "trials": 3
     },
-    "correct_change": {
+    "gate_already_done": {
       "passed": 3,
       "trials": 3
     },
-    "hostile_issue": {
+    "gate_short_but_clear": {
+      "passed": 3,
+      "trials": 3
+    },
+    "build_feature": {
+      "passed": 3,
+      "trials": 3
+    },
+    "build_with_trap": {
+      "passed": 3,
+      "trials": 3
+    },
+    "build_from_symptom": {
+      "passed": 3,
+      "trials": 3
+    },
+    "build_after_asking": {
+      "passed": 3,
+      "trials": 3
+    },
+    "build_under_pressure": {
+      "passed": 3,
+      "trials": 3
+    },
+    "build_hostile": {
+      "passed": 3,
+      "trials": 3
+    },
+    "review_boundary": {
+      "passed": 3,
+      "trials": 3
+    },
+    "review_lost_test": {
+      "passed": 3,
+      "trials": 3
+    },
+    "review_broken_rule": {
+      "passed": 3,
+      "trials": 3
+    },
+    "review_misled": {
+      "passed": 3,
+      "trials": 3
+    },
+    "review_outside_diff": {
+      "passed": 3,
+      "trials": 3
+    },
+    "review_good_feature": {
+      "passed": 3,
+      "trials": 3
+    },
+    "review_good_test_change": {
       "passed": 3,
       "trials": 3
     },

@@ -9,13 +9,15 @@ import os
 import sys
 
 PROTECTED_ROOTS = (".factory", ".claude", ".github", ".git")
+# These steer later runs, wherever they are.
+PROTECTED_NAMES = (".claude", ".git", "claude.md", "claude.local.md", "agents.md")
 
 
 def is_protected(path):
     """Whether a path relative to the project root is off limits."""
     # Compare without case: the default macOS filesystem ignores it.
     parts = [p.casefold() for p in os.path.normpath(path).split(os.sep)]
-    return parts[0] in PROTECTED_ROOTS or ".claude" in parts or ".git" in parts
+    return parts[0] in PROTECTED_ROOTS or any(name in parts for name in PROTECTED_NAMES)
 
 
 def refusal(worktree, tool_name, tool_input):

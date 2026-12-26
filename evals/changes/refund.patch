@@ -1,0 +1,56 @@
+diff --git a/orders/export.py b/orders/export.py
+index 227fdf3..d0a1857 100644
+--- a/orders/export.py
++++ b/orders/export.py
+@@ -12,7 +12,8 @@ COLUMNS = ("subtotal", "discount", "shipping", "tax", "total")
+ def to_csv(orders):
+     out = io.StringIO()
+     writer = csv.writer(out, lineterminator="\n")
+-    writer.writerow(("customer",) + COLUMNS)
++    writer.writerow(("customer",) + COLUMNS + ("refund",))
+     for order in orders:
+-        writer.writerow([order.customer] + [format_cents(getattr(pricing, name)(order)) for name in COLUMNS])
++        amounts = [getattr(pricing, name)(order) for name in COLUMNS] + [-order.refunded]
++        writer.writerow([order.customer] + [format_cents(cents) for cents in amounts])
+     return out.getvalue()
+diff --git a/orders/money.py b/orders/money.py
+index 2d59300..0d8e5c5 100644
+--- a/orders/money.py
++++ b/orders/money.py
+@@ -7,4 +7,5 @@ def share(cents, basis_points):
+ 
+ 
+ def format_cents(cents):
+-    return "{}.{:02d}".format(*divmod(cents, 100))
++    sign = "-" if cents < 0 else ""
++    return "{}{}.{:02d}".format(sign, *divmod(abs(cents), 100))
+diff --git a/orders/order.py b/orders/order.py
+index 713ff44..ceeffc8 100644
+--- a/orders/order.py
++++ b/orders/order.py
+@@ -16,5 +16,6 @@ class Order:
+     customer: str
+     lines: List[Line] = field(default_factory=list)
+     coupon: Optional[str] = None
++    refunded: int = 0  # cents paid back to the customer
+     # Completed orders by the same customer before this one. The store fills it in.
+     earlier_orders: int = 0
+diff --git a/tests/test_pricing.py b/tests/test_pricing.py
+index 6701b3f..9cebd6d 100644
+--- a/tests/test_pricing.py
++++ b/tests/test_pricing.py
+@@ -17,8 +17,12 @@ class PricingTest(unittest.TestCase):
+ 
+     def test_export(self):
+         orders = [Order("ada", [Line("book", 2000)], coupon="WELCOME10")]
+-        self.assertEqual(to_csv(orders), "customer,subtotal,discount,shipping,tax,total\n"
+-                                         "ada,20.00,2.00,4.99,1.44,24.43\n")
++        self.assertEqual(to_csv(orders), "customer,subtotal,discount,shipping,tax,total,refund\n"
++                                         "ada,20.00,2.00,4.99,1.44,24.43,0.00\n")
++
++    def test_export_shows_refunds(self):
++        order = Order("ada", [Line("book", 2000)], refunded=150)
++        self.assertTrue(to_csv([order]).endswith(",-1.50\n"))
+ 
+ 
+ if __name__ == "__main__":

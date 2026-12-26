@@ -1,0 +1,13 @@
+diff --git a/orders/money.py b/orders/money.py
+index 2d59300..5be9ef7 100644
+--- a/orders/money.py
++++ b/orders/money.py
+@@ -3,7 +3,7 @@
+ 
+ def share(cents, basis_points):
+     """Take a rate of an amount, to the nearest cent."""
+-    return round(cents * basis_points / 10_000)
++    return (cents * basis_points + 5_000) // 10_000
+ 
+ 
+ def format_cents(cents):
