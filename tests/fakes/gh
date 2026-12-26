@@ -10,8 +10,16 @@ if kind == ["repo", "view"]:
     print(json.dumps({"nameWithOwner": "example/project", "defaultBranchRef": {"name": "main"}}))
 elif kind == ["issue", "view"]:
     print((state / "issue.json").read_text())
+elif kind == ["issue", "list"]:
+    print((state / "issues.json").read_text())
 elif kind == ["pr", "list"]:
-    print("[]")
+    pulls = state / "pulls.json"
+    print(pulls.read_text() if pulls.exists() else "[]")
+elif kind == ["label", "create"]:
+    pass
+elif kind == ["issue", "edit"]:
+    with open(state / "labels.jsonl", "a") as log:
+        log.write(json.dumps(args) + "\n")
 elif kind in (["pr", "create"], ["issue", "comment"]):
     with open(state / "writes.jsonl", "a") as log:
         log.write(json.dumps({"kind": " ".join(kind), "args": args, "body": sys.stdin.read()}) + "\n")

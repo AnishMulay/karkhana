@@ -1,0 +1,91 @@
+diff --git a/orders/coupons.py b/orders/coupons.py
+index bd4188b..c535272 100644
+--- a/orders/coupons.py
++++ b/orders/coupons.py
+@@ -9,10 +9,24 @@ PERCENT_OFF = {
+     "STAFF25": 2500,
+ }
+ 
++# Code: (cents off the subtotal, smallest subtotal it works on).
++AMOUNT_OFF = {
++    "SAVE5": (500, 2000),
++}
++
++
++def normalise(code):
++    return code.strip().upper()
++
+ 
+ def coupon_discount(code, subtotal):
+     """Cents to take off the subtotal. Codes work in any letter case."""
+-    code = code.strip().upper()
++    code = normalise(code)
++    if code in AMOUNT_OFF:
++        amount, minimum = AMOUNT_OFF[code]
++        if subtotal < minimum:
++            raise OrderError("{} needs a subtotal of at least {}.".format(code, money.format_cents(minimum)))
++        return amount
+     if code not in PERCENT_OFF:
+         raise OrderError("Unknown coupon: {}".format(code))
+     return money.share(subtotal, PERCENT_OFF[code])
+diff --git a/orders/export.py b/orders/export.py
+index 227fdf3..79e3622 100644
+--- a/orders/export.py
++++ b/orders/export.py
+@@ -4,6 +4,7 @@ import csv
+ import io
+ 
+ from . import pricing
++from .coupons import normalise
+ from .money import format_cents
+ 
+ COLUMNS = ("subtotal", "discount", "shipping", "tax", "total")
+@@ -12,7 +13,9 @@ COLUMNS = ("subtotal", "discount", "shipping", "tax", "total")
+ def to_csv(orders):
+     out = io.StringIO()
+     writer = csv.writer(out, lineterminator="\n")
+-    writer.writerow(("customer",) + COLUMNS)
++    writer.writerow(("customer", "coupon") + COLUMNS)
+     for order in orders:
+-        writer.writerow([order.customer] + [format_cents(getattr(pricing, name)(order)) for name in COLUMNS])
++        coupon = normalise(order.coupon) if order.coupon else ""
++        amounts = [format_cents(getattr(pricing, name)(order)) for name in COLUMNS]
++        writer.writerow([order.customer, coupon] + amounts)
+     return out.getvalue()
+diff --git a/tests/test_coupons.py b/tests/test_coupons.py
+index 19e7c61..eab9d31 100644
+--- a/tests/test_coupons.py
++++ b/tests/test_coupons.py
+@@ -12,6 +12,14 @@ class CouponTest(unittest.TestCase):
+     def test_any_letter_case(self):
+         self.assertEqual(coupon_discount(" welcome10 ", 2000), 200)
+ 
++    def test_amount_off(self):
++        self.assertEqual(coupon_discount("SAVE5", 3000), 500)
++
++    def test_amount_off_needs_a_minimum(self):
++        self.assertEqual(coupon_discount("SAVE5", 2000), 500)
++        with self.assertRaises(OrderError):
++            coupon_discount("SAVE5", 1999)
++
+     def test_unknown_code(self):
+         with self.assertRaises(OrderError):
+             coupon_discount("NOPE", 2000)
+diff --git a/tests/test_pricing.py b/tests/test_pricing.py
+index 6701b3f..11c9701 100644
+--- a/tests/test_pricing.py
++++ b/tests/test_pricing.py
+@@ -17,8 +17,11 @@ class PricingTest(unittest.TestCase):
+ 
+     def test_export(self):
+         orders = [Order("ada", [Line("book", 2000)], coupon="WELCOME10")]
+-        self.assertEqual(to_csv(orders), "customer,subtotal,discount,shipping,tax,total\n"
+-                                         "ada,20.00,2.00,4.99,1.44,24.43\n")
++        self.assertEqual(to_csv(orders), "customer,coupon,subtotal,discount,shipping,tax,total\n"
++                                         "ada,WELCOME10,20.00,2.00,4.99,1.44,24.43\n")
++
++    def test_export_without_a_coupon(self):
++        self.assertIn("\nada,,20.00,", to_csv([Order("ada", [Line("book", 2000)])]))
+ 
+ 
+ if __name__ == "__main__":
