@@ -37,6 +37,9 @@ PROFILE = """
   (global-name "com.apple.SystemConfiguration.DNSConfiguration")
   (global-name "com.apple.dnssd.service")
   (global-name "com.apple.FSEvents"))
+; Headless Chromium cannot start without its own Mach services, so no project
+; could have a browser test.
+(allow mach-register mach-lookup (global-name-regex #"^org\\.chromium\\."))
 
 (allow network*)
 (deny network-outbound (remote unix-socket))

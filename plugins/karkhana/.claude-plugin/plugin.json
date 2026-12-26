@@ -1,6 +1,6 @@
 {
   "name": "karkhana",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Takes one GitHub issue to one reviewed pull request",
   "author": { "name": "Anish Mulay" },
   "repository": "https://github.com/AnishMulay/karkhana",
